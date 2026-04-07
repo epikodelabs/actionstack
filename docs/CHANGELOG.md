@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.0.20
+
+Verified full API compatibility with `@epikodelabs/streamix` 2.0.38.
+
 ## 3.0.17
 
 Improved concurrent starter resilience when next() throws (logs and clears inflight), expanded starter stress coverage, and refreshed npm-visible package description.
