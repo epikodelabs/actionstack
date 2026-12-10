@@ -9,6 +9,8 @@
   },
   "include": [
     "src/**/*.ts",
+    "angular/src/**/*.ts",
+    "persistence/src/**/*.ts",
     "tools/src/**/*.ts"
   ]
 }

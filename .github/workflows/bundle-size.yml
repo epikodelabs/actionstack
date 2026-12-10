@@ -44,14 +44,14 @@ jobs:
       - name: Calculate gzipped bundle size
         id: gzip
         run: |
-          if [ ! -f "dist/actionstack/fesm2022/epikodelabs-actionstack.mjs" ]; then
+          if [ ! -f "dist/actionstack/index.js" ]; then
             echo "Bundle file not found"
-            ls -la dist/actionstack/fesm2022/ || echo "Directory doesn't exist"
+            ls -la dist/actionstack/ || echo "Directory doesn't exist"
             exit 1
           fi
 
-          gzip -c dist/actionstack/fesm2022/epikodelabs-actionstack.mjs > dist/actionstack/fesm2022/epikodelabs-actionstack.mjs.gz
-          SIZE=$(stat -c%s dist/actionstack/fesm2022/epikodelabs-actionstack.mjs.gz)
+          gzip -c dist/actionstack/index.js > dist/actionstack/index.js.gz
+          SIZE=$(stat -c%s dist/actionstack/index.js.gz)
           SIZE_KB=$((SIZE / 1024))
           echo "BUNDLE_SIZE=${SIZE_KB}" >> $GITHUB_ENV
           echo "Gzipped bundle size: ${SIZE_KB} KB"
