@@ -1,5 +1,18 @@
 # Changelog
 
+## 5.0.6 - 2026-12-10
+
+- Fix hero cards not rendering in the Angular demo: nested thunk dispatches now use the module's namespaced action types, so loading and mutation handlers run and state updates reach the templates.
+- Angular demo: reload hero details on route parameter changes, reuse collection views in `AtomDirective`, surface roster load failures, and remove the unused `MessageService`.
+- React demo: host app2 through `@epikodelabs/streamix/react/builder:application` with Angular application/dev-server delegates, remove the standalone Vite package and configuration, and add explicit operator types for compiler instrumentation.
+- Harden the logger: isolate concurrent action output, preserve falsy thrown values, and fall back safely when state cannot be structured-cloned. Remove the unused `transformer` option.
+- Preserve `null` selector results (only `undefined` is normalized) and document `getState` timing.
+- Make `storeFreeze` synchronous, cycle-safe, and explicitly deprecated; return promises from `addReducer` and `module.destroy`.
+- Fix negative hashes and add null guards to the type helpers.
+- Resolve the remaining minimatch advisories: minimatch 11 workspace-wide, app2's standalone lockfile removed, and a docs-time TypeDoc patch for the removed `Minimatch#matchOne` API. `npm audit` reports no vulnerabilities.
+- Remove stale tracking/Karma/minify configuration, default tests to headless, and make the JSDoc checker pass.
+- Keep Streamix on 3.0.10; 3.0.15's async atom semantics are not adopted in this release.
+
 ## 5.0.5 - 2026-12-10
 
 - Unloading a module with `clearState` now deletes the state slice instead of assigning `undefined`, so the key is absent from own-property checks, key enumeration, and snapshots. The clear batch commits before runtime registries change; a failed stage or commit rejects the unload while preserving the module, state, handlers, thunks, and dependencies.
