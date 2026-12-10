@@ -42,9 +42,11 @@ describe('selector', () => {
     expect(result).toEqual(mockState.user);
   });
 
-  it('should return undefined when selector returns nullish', () => {
-    const selectNil = selector((_state: TestState) => null as any);
-    expect(selectNil(mockState)).toBeUndefined();
+  it('should preserve null and only normalize undefined', () => {
+    const selectNull = selector((_state: TestState) => null as any);
+    const selectUndefined = selector((_state: TestState) => undefined as any);
+    expect(selectNull(mockState)).toBeNull();
+    expect(selectUndefined(mockState)).toBeUndefined();
   });
 
   it('should return undefined when selector throws', () => {
@@ -107,17 +109,27 @@ describe('selector', () => {
     });
   });
 
-  it('should return undefined when any input selector returns nullish', () => {
-    const projector = jasmine.createSpy('projector').and.callFake(() => 'x');
+  it('should pass null inputs to the projector and skip undefined inputs', () => {
+    const projector = jasmine.createSpy('projector').and.callFake((value: unknown) => value);
 
-    const select = selector(
+    const selectNull = selector(
       (_state: TestState) => null as any,
       (_state: TestState) => 1,
       projector as any
     );
 
-    expect(select(mockState)).toBeUndefined();
-    expect(projector).not.toHaveBeenCalled();
+    expect(selectNull(mockState)).toBeNull();
+    expect(projector).toHaveBeenCalledWith(null, 1);
+
+    const skipped = jasmine.createSpy('skipped').and.callFake(() => 'x');
+    const selectUndefined = selector(
+      (_state: TestState) => undefined as any,
+      (_state: TestState) => 1,
+      skipped as any
+    );
+
+    expect(selectUndefined(mockState)).toBeUndefined();
+    expect(skipped).not.toHaveBeenCalled();
   });
 });
 
@@ -128,9 +140,11 @@ describe('selectorAsync', () => {
     expect(result).toEqual(mockState.user);
   });
 
-  it('should return undefined when async selector resolves to nullish', async () => {
-    const selectNil = selectorAsync(async (_state: TestState) => null as any);
-    expect(await selectNil(mockState)).toBeUndefined();
+  it('should preserve null from an async selector and normalize undefined', async () => {
+    const selectNull = selectorAsync(async (_state: TestState) => null as any);
+    const selectUndefined = selectorAsync(async (_state: TestState) => undefined as any);
+    expect(await selectNull(mockState)).toBeNull();
+    expect(await selectUndefined(mockState)).toBeUndefined();
   });
 
   it('should return undefined when single selector throws', async () => {

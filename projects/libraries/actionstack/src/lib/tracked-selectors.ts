@@ -241,7 +241,7 @@ export function createSelectorRegistry(getState: () => any) {
     let pendingSelection = false;
     const waiting = new Set<{ active: boolean }>();
 
-    const equalPrimitive = (previous: R, next: R) =>
+    const equalPrimitive = (previous: R | undefined, next: R) =>
       (next === null || typeof next !== 'object') && Object.is(previous, next);
 
     const publish = (candidate: R | Promise<R>, epoch: number): void => {
@@ -318,7 +318,7 @@ export function createSelectorRegistry(getState: () => any) {
     // synchronously from the current store state and seed the one native atom;
     // do not keep path listeners alive when there are no subscribers.
     // Async selections still have no synchronous value while pending.
-    const readCold = (safe = false): R => {
+    const readCold = (safe = false): R | undefined => {
       if (disposed || count > 0) return safe ? cache.safeValue : cache.value;
       const candidate = evaluate();
       if (candidate != null && typeof (candidate as PromiseLike<R>).then === 'function') {

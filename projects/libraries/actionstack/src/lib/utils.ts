@@ -1,6 +1,7 @@
 import { applyChange } from "./mutations";
 import type { Action, AsyncReducer, Reducer, StatefulMiddlewareAPI, StoreCreator, StoreEnhancer, Tree } from "./types";
 
+/** A property path expressed as an array of string or number keys. */
 export type PropertyPath = readonly (string | number)[];
 
 /**

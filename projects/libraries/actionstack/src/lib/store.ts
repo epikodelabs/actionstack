@@ -88,7 +88,7 @@ export type Store<TState = any, TDependencies = any> = {
     loadModule: (module: FeatureModule) => Promise<void>;
     unloadModule: (module: FeatureModule, clearState?: boolean) => Promise<void>;
 
-    addReducer: (reducer: (state: TState, action: Action<any> | AsyncAction<TState, TDependencies>) => TState | void | Promise<TState | void>) => void;
+    addReducer: (reducer: (state: TState, action: Action<any> | AsyncAction<TState, TDependencies>) => TState | void | Promise<TState | void>) => Promise<void>;
 
     middlewareAPI: StatefulMiddlewareAPI;
     starter: Middleware<StatefulMiddlewareAPI>;
@@ -296,14 +296,19 @@ export function createStore<T = any>(
     if (prototype !== Object.prototype && prototype !== null) return source;
 
     for (const [key, value] of Object.entries(source)) {
-      if (!Object.hasOwn(processed, key)) {
-        Object.defineProperty(processed, key, {
-          value: processDependencies(value, {}, origin),
-          enumerable: true, writable: true, configurable: true,
-        });
-      } else {
-        console.warn(`Overlapping property '${key}' found in dependencies from module: ${origin}. The existing value will be preserved.`);
+      if (Object.hasOwn(processed, key)) {
+        // The same instance shared by several modules is not a conflict;
+        // only distinct values are ambiguous.
+        if (!Object.is(processed[key], value)) {
+          console.warn(`Overlapping property '${key}' found in dependencies from module: ${origin}. The existing value will be preserved.`);
+        }
+        continue;
       }
+
+      Object.defineProperty(processed, key, {
+        value: processDependencies(value, {}, origin),
+        enumerable: true, writable: true, configurable: true,
+      });
     }
     return processed;
   };
@@ -458,7 +463,7 @@ export function createStore<T = any>(
         void sysActions.moduleUnloaded(module).catch(() => {});
       }
       if (typeof module.destroy === 'function') {
-        module.destroy(false);
+        void module.destroy(false);
       } else {
         module.destroyed$.next();
       }
@@ -542,11 +547,14 @@ export function createStore<T = any>(
 
   /**
    * Registers a global reducer that runs on every dispatched action.
+   *
+   * The registration is queued with dispatched work. Await the returned
+   * promise when the next dispatch must observe the reducer.
    */
   const addReducer = (
     reducer: (state: T, action: Action<any> | AsyncAction<T, any>) => T | void | Promise<T | void>
-  ): void => {
-    void queue.enqueue(async () => {
+  ): Promise<void> => {
+    return queue.enqueue(async () => {
       if (!settings.enableGlobalReducers) {
         console.warn(
           'Global reducers are disabled; this reducer will not be used unless "enableGlobalReducers" is true.'

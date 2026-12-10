@@ -43,5 +43,18 @@ describe("storeFreeze", () => {
     expect(Object.isFrozen(nextState.fn)).toBeTrue();
     expect(Object.isFrozen(nextState.fn.inner)).toBeTrue();
   });
+
+  it("handles cyclic state without recursing forever", async () => {
+    const cyclic: any = { name: "root" };
+    cyclic.self = cyclic;
+
+    const reducer = async (state: any) => state;
+    const frozenReducer = storeFreeze(reducer as any);
+
+    const nextState = await frozenReducer(cyclic, { type: "TEST/CYCLE" } as any);
+
+    expect(Object.isFrozen(nextState)).toBeTrue();
+    expect(nextState.self).toBe(nextState);
+  });
 });
 
