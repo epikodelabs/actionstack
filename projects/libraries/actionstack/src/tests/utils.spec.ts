@@ -599,6 +599,19 @@ describe('applyChange', () => {
     expect(state.app.count).toBe(0);
   });
 
+  it('treats __proto__ as an own key without mutating Object.prototype', () => {
+    const state = { app: { count: 0 } };
+    const tree: any = {};
+
+    const next = applyChange(state, ['__proto__', 'polluted'], true, tree);
+
+    expect(({} as any).polluted).toBeUndefined();
+    expect(Object.hasOwn(next, '__proto__')).toBeTrue();
+    expect(Object.getPrototypeOf(next)).toBe(Object.prototype);
+    expect((next as any).__proto__).toEqual({ polluted: true });
+    expect((tree as any).__proto__).toEqual({ polluted: true });
+  });
+
   it('should apply changes immutably through combineReducers', async () => {
     const reducer = (state = { value: 0 }, action: any) => {
       if (action.type === 'UPDATE') {
