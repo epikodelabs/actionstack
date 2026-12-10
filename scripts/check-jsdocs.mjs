@@ -159,10 +159,28 @@ async function main() {
     const exported = exportedDeclsInFile(sourceFile);
     if (exported.length === 0) continue;
 
+    // One JSDoc block documents an entire overload group.
+    const documentedFunctions = new Set();
+    for (const st of sourceFile.statements) {
+      if (
+        ts.isFunctionDeclaration(st) &&
+        hasExportModifier(st) &&
+        leadingJsdocExists(sourceFile, st)
+      ) {
+        documentedFunctions.add(nodeName(st));
+      }
+    }
+
     for (const e of exported) {
+      // Symbols re-exported from another module are documented where they are
+      // declared, not in the importing file.
+      if (e.kind === 're-export(local-unresolved)') continue;
+
       // For variable statements, check docs on the statement node.
       const docNode = ts.isVariableDeclaration(e.node) ? e.node.parent?.parent ?? e.node : e.node;
-      const has = leadingJsdocExists(sourceFile, docNode);
+      const has =
+        leadingJsdocExists(sourceFile, docNode) ||
+        (ts.isFunctionDeclaration(docNode) && documentedFunctions.has(nodeName(docNode)));
       const line = getLine(sourceFile, docNode);
 
       exportsFound.push({ file: rel(filePath), line, kind: e.kind, name: e.displayName });

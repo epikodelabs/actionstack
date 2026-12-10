@@ -1,38 +1,62 @@
-import type { Action, AsyncReducer } from "@epikodelabs/actionstack";
+import type { Action, AsyncReducer } from '@epikodelabs/actionstack';
 
-function deepFreeze (o: any) {
-  Object.freeze(o);
+function deepFreeze<T>(value: T, seen = new WeakSet<object>()): T {
+  if (
+    value === null ||
+    (typeof value !== 'object' && typeof value !== 'function')
+  ) {
+    return value;
+  }
 
-  var oIsFunction = typeof o === "function";
-  var hasOwnProp = Object.prototype.hasOwnProperty;
+  if (seen.has(value as object)) {
+    return value;
+  }
+  seen.add(value as object);
 
-  Object.getOwnPropertyNames(o).forEach(function (prop) {
-    if (hasOwnProp.call(o, prop)
-    && (oIsFunction ? prop !== 'caller' && prop !== 'callee' && prop !== 'arguments' : true )
-    && o[prop] !== null
-    && (typeof o[prop] === "object" || typeof o[prop] === "function")
-    && !Object.isFrozen(o[prop])) {
-      deepFreeze(o[prop]);
+  Object.freeze(value);
+
+  const isFunction = typeof value === 'function';
+  for (const prop of Object.getOwnPropertyNames(value)) {
+    if (
+      !Object.prototype.hasOwnProperty.call(value, prop) ||
+      (isFunction &&
+        (prop === 'caller' || prop === 'callee' || prop === 'arguments'))
+    ) {
+      continue;
     }
-  });
 
-  return o;
-};
+    // Read through the descriptor so accessor properties are never invoked.
+    const descriptor = Object.getOwnPropertyDescriptor(value, prop);
+    if (descriptor && 'value' in descriptor) {
+      deepFreeze(descriptor.value, seen);
+    }
+  }
+
+  return value;
+}
 
 /**
- * Meta-reducer that prevents state from being mutated anywhere in the app.
+ * Meta-reducer that deep-freezes state and action payloads.
+ *
+ * @deprecated The store already freezes committed snapshots when
+ * `preserveImmutableState` is enabled (the default). This wrapper is kept for
+ * legacy reducer-only pipelines; it is incompatible with draft-based global
+ * reducers, where `state` is a `MutationBatch` draft that cannot be frozen.
+ *
+ * @param reducer - The reducer to wrap.
+ * @returns A reducer that freezes its inputs and result.
  */
-export async function storeFreeze(reducer: AsyncReducer): Promise<AsyncReducer> {
+export function storeFreeze(reducer: AsyncReducer): AsyncReducer {
   return async function freeze(state: any, action: Action<any>) {
     state = state || {};
     deepFreeze(state);
-    // guard against trying to freeze null or undefined types
+
     if (action.payload) {
       deepFreeze(action.payload);
     }
-    var nextState = await reducer(state, action);
+
+    const nextState = await reducer(state, action);
     deepFreeze(nextState);
     return nextState;
   };
 }
-
