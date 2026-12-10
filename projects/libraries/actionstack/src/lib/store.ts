@@ -53,6 +53,23 @@ const defaultStoreSettings: StoreSettings = {
 export type Store<TState = any, TDependencies = any> = {
     dispatch: Dispatch<TState, TDependencies>;
 
+    /**
+     * Reads state after previously queued work.
+     *
+     * The callback form is serialized through the store queue: the callback
+     * runs after earlier queued operations finish. Do not await another
+     * callback-form read inside the callback; that read is enqueued behind the
+     * callback currently holding the queue and deadlocks. Use
+     * `middlewareAPI.getState()` for a synchronous read inside serialized work.
+     *
+     * Synchronous reads return the latest committed state at call time without
+     * waiting for queued work. While an enhancer hydrates state asynchronously
+     * (for example, a persistence enhancer), synchronous reads observe the
+     * current committed defaults until hydration commits.
+     *
+     * Neither synchronous reads nor queue-pending counts imply that all future
+     * actions have finished.
+     */
     getState: {
         <R = any>(slice: '*', callback: (state: Readonly<TState>) => void): Promise<void>;
         <R = any>(slice: string, callback: (state: Readonly<R>) => void): Promise<void>;
@@ -297,6 +314,10 @@ export function createStore<T = any>(
    */
   const injectDependencies = (): void => {
     const allDependencies = [...modules].reduce((acc, module) => {
+      // A module without dependencies must not replace the accumulated value:
+      // processDependencies(undefined, acc) returns undefined, which would
+      // silently drop every dependency collected before it.
+      if (module.dependencies == null) return acc;
       return processDependencies(module.dependencies, acc, module.slice);
     }, {});
 
@@ -310,6 +331,8 @@ export function createStore<T = any>(
   const ejectDependencies = (module: FeatureModule): void => {
     const otherModules = [...modules].filter((m) => m !== module);
     const remainingDependencies = otherModules.reduce((acc, module) => {
+      // Preserve dependencies accumulated before a module that has none.
+      if (module.dependencies == null) return acc;
       return processDependencies(module.dependencies, acc, module.slice);
     }, {});
 
@@ -398,29 +421,38 @@ export function createStore<T = any>(
         return Promise.resolve(); // Module not found, nothing to unload
       }
 
-      // Remove the module from the internal state
-      modules.splice(moduleIndex, 1);
-
-      unregisterActionHandlers(module, registry);
-      unregisterThunks(module, registry);
-
-      // Eject dependencies
-      ejectDependencies(module);
-
       const slicePath = normalizePath(module.slice || 'main');
+      let batch: MutationBatch | undefined;
+
       if (clearState) {
-        const batch = new MutationBatch(state, settings.preserveImmutableState);
+        batch = new MutationBatch(state, settings.preserveImmutableState);
         await batch.run([], draft => {
           let parent = draft;
           for (const key of slicePath.slice(0, -1)) {
             parent = parent?.[key];
             if (!parent) return;
           }
-          if (parent) parent[slicePath[slicePath.length - 1]] = undefined;
+          // Delete the property instead of assigning undefined so the slice is
+          // absent from own-property checks, key enumeration, and snapshots.
+          if (parent) delete parent[slicePath[slicePath.length - 1]];
         });
+        // Commit before touching the runtime registries. If staging or commit
+        // fails, the module, its state, handlers, thunks, and dependencies are
+        // still intact and the unload rejects without partial removal.
         state = batch.commit();
+      }
+
+      // These registry updates are synchronous and must not run before the
+      // state mutation has been accepted.
+      modules.splice(moduleIndex, 1);
+      unregisterActionHandlers(module, registry);
+      unregisterThunks(module, registry);
+      ejectDependencies(module);
+
+      if (batch) {
         publish(batch.changes);
       }
+
       // Dispatch module unloaded action
       if (settings.dispatchSystemActions) {
         void sysActions.moduleUnloaded(module).catch(() => {});
@@ -465,8 +497,18 @@ export function createStore<T = any>(
   } as StatefulMiddlewareAPI;
 
   /**
-   * Reads the state slice and executes the provided callback with the current state.
-   * The function ensures that state is accessed in a thread-safe manner by using the store queue.
+   * Reads the state slice and executes the provided callback after previously
+   * queued work finishes.
+   *
+   * The callback form is serialized through the store queue. Do not await
+   * another callback-form read inside the callback; it is enqueued behind the
+   * callback currently holding the queue and deadlocks. Use
+   * `middlewareAPI.getState()` for a synchronous read inside serialized work.
+   *
+   * Synchronous reads return the latest committed state at call time without
+   * waiting for queued work, so they observe committed defaults until an
+   * asynchronous enhancer such as persistence hydrates. Neither synchronous
+   * reads nor queue-pending counts imply that all future actions have finished.
    */
   const getState = <R = any>(
     slice: '*' | string | readonly string[],

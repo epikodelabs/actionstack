@@ -560,6 +560,45 @@ describe('applyChange', () => {
     expect(state.app.count).toBe(0);
   });
 
+  it('rejects an ancestor write after a descendant write in a shared tree', () => {
+    const state = { app: { count: 0 } };
+    const tree: any = {};
+
+    applyChange(state, ['app', 'count'], 1, tree);
+
+    expect(() => applyChange(state, ['app'], { count: 2 }, tree)).toThrowError(
+      /overlapping paths/,
+    );
+    expect(state.app.count).toBe(0);
+    expect(tree.app).toEqual({ count: true });
+  });
+
+  it('rejects a descendant write after an ancestor write in a shared tree', () => {
+    const replacement = { count: 2 };
+    const state = { app: { count: 0 } };
+    const tree: any = {};
+
+    const next = applyChange(state, ['app'], replacement, tree);
+
+    expect(() =>
+      applyChange(next, ['app', 'count'], 3, tree),
+    ).toThrowError(/overlapping paths/);
+    expect(replacement.count).toBe(2);
+    expect(state.app.count).toBe(0);
+    expect(tree.app).toBeTrue();
+  });
+
+  it('applies overlapping writes when each call uses a fresh tree', () => {
+    const state = { app: { count: 0 } };
+
+    const ancestor = applyChange(state, ['app'], { count: 1 }, {});
+    const descendant = applyChange(state, ['app', 'count'], 2, {});
+
+    expect(ancestor.app.count).toBe(1);
+    expect(descendant.app.count).toBe(2);
+    expect(state.app.count).toBe(0);
+  });
+
   it('should apply changes immutably through combineReducers', async () => {
     const reducer = (state = { value: 0 }, action: any) => {
       if (action.type === 'UPDATE') {
