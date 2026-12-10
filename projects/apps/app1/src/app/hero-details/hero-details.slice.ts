@@ -1,8 +1,8 @@
-import { messagesModule } from './../messages/messages.slice';
+import { addMessage } from './../messages/messages.slice';
 import { createModule, thunk } from '@epikodelabs/actionstack';
 import { action, selector } from '@epikodelabs/actionstack';
 import type { Hero } from '../hero';
-import { HeroService } from '../hero.service';
+import { heroService } from '../hero.service';
 
 export const slice = "heroDetails";
 
@@ -50,14 +50,14 @@ export const loadHeroFailure = action(
   })
 );
 
-export const loadHero = thunk("LOAD_HEROES", (id: number) => async (dispatch: any, getState: any, { heroService }: any) => {
-    heroDetailsModule.actions.loadHeroRequest();
+export const loadHero = thunk("LOAD_HERO", (id: number) => async (dispatch: any, _getState: any, { heroService }: any) => {
+    await dispatch(loadHeroRequest());
     try {
       const hero = await heroService.getHero(id) as Hero;
-      messagesModule.actions.addMessage(`HeroService: fetched hero id=${id}`);
-      heroDetailsModule.actions.loadHeroSuccess({ hero });
+      await dispatch(addMessage(`HeroService: fetched hero id=${id}`));
+      await dispatch(loadHeroSuccess({ hero }));
     } catch (error: any) {
-      heroDetailsModule.actions.loadHeroFailure({ error });
+      await dispatch(loadHeroFailure({ error }));
     }
   });
 
@@ -69,10 +69,10 @@ export const renameHeroSuccess = action(
   })
 );
 
-export const renameHero = thunk("RENAME_HERO", (id: number, name: string) => async (dispatch: any, getState: any, { heroService }: any) => {
+export const renameHero = thunk("RENAME_HERO", (id: number, name: string) => async (dispatch: any, _getState: any, { heroService }: any) => {
     const hero = await heroService.renameHero(id, name) as Hero;
-    heroDetailsModule.actions.renameHeroSuccess({ hero });
-    messagesModule.actions.addMessage(`HeroService: renamed hero id=${id} to ${name}`);
+    await dispatch(renameHeroSuccess({ hero }));
+    await dispatch(addMessage(`HeroService: renamed hero id=${id} to ${name}`));
   });
 
 // Selectors
@@ -85,5 +85,5 @@ export const heroDetailsModule = createModule({
   initialState,
   actions: { loadHeroRequest, loadHeroSuccess, loadHeroFailure, loadHero, renameHeroSuccess, renameHero },
   selectors: { heroSelector, profileSelector },
-  dependencies: { heroService: new HeroService() }
+  dependencies: { heroService }
 });
