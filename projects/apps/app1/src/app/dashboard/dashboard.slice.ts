@@ -1,8 +1,7 @@
-import { messagesModule } from './../messages/messages.slice';
+import { addMessage } from './../messages/messages.slice';
 import { action,  selector, createModule, thunk } from '@epikodelabs/actionstack';
 import type { Hero } from '../hero';
-import type { addMessage } from '../messages/messages.slice';
-import { HeroService } from '../hero.service';
+import { heroService } from '../hero.service';
 
 export const slice = "dashboard";
 
@@ -50,14 +49,14 @@ export const loadHeroesFailure = action(
 
 // Thunk remains similar but with better typing
 export const loadHeroes = thunk(
-  "LOAD_HEROES", () => async (dispatch: any, getState: any, { heroService }: any) => {
-    dashboardModule.actions.loadHeroesRequest();
+  "LOAD_HEROES", () => async (dispatch: any, _getState: any, { heroService }: any) => {
+    await dispatch(loadHeroesRequest());
     try {
       const heroes = await heroService.getHeroes() as Hero[];
-      dashboardModule.actions.loadHeroesSuccess({ heroes });
-      messagesModule.actions.addMessage('HeroService: fetched heroes');
+      await dispatch(loadHeroesSuccess({ heroes }));
+      await dispatch(addMessage('HeroService: fetched heroes'));
     } catch (error: any) {
-      dashboardModule.actions.loadHeroesFailure({ error });
+      await dispatch(loadHeroesFailure({ error }));
       throw error;
     }
   }
@@ -82,7 +81,7 @@ export const dashboardModule = createModule({
     selectLoading
   },
   dependencies: {
-    heroService: new HeroService()
+    heroService,
   }
 });
 
