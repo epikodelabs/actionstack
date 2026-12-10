@@ -354,6 +354,7 @@ describe('store', () => {
     await flush(store);
 
     expect(await readState(store, 'temp')).toBeUndefined();
+    expect(Object.hasOwn(await readState<any>(store, '*'), 'temp')).toBeFalse();
     expect((await readState<any>(store, 'system'))._modules).not.toContain('temp');
   });
 
@@ -471,6 +472,156 @@ describe('store', () => {
     await store.unloadModule(depModule, true);
     await flush(store);
     expect(store.middlewareAPI.dependencies().token).toBeUndefined();
+  });
+
+  it('preserves accumulated dependencies across modules without dependencies', async () => {
+    const store = createStore();
+    await flush(store);
+
+    const first = createModule({
+      slice: 'deps-first',
+      initialState: {},
+      dependencies: { first: 1 },
+      actions: {},
+    });
+    const middle = createModule({
+      slice: 'deps-middle',
+      initialState: {},
+      actions: {},
+    });
+    const last = createModule({
+      slice: 'deps-last',
+      initialState: {},
+      dependencies: { last: 2 },
+      actions: {},
+    });
+
+    await store.loadModule(first);
+    await store.loadModule(middle);
+    await flush(store);
+    expect(store.middlewareAPI.dependencies()).toEqual({ first: 1 });
+
+    await store.loadModule(last);
+    await flush(store);
+    expect(store.middlewareAPI.dependencies()).toEqual({ first: 1, last: 2 });
+
+    await store.unloadModule(last, true);
+    await flush(store);
+    expect(store.middlewareAPI.dependencies()).toEqual({ first: 1 });
+
+    await store.unloadModule(middle, true);
+    await flush(store);
+    expect(store.middlewareAPI.dependencies()).toEqual({ first: 1 });
+  });
+
+  for (const preserveImmutableState of [true, false]) {
+    it(`removes a cleared nested slice key (immutable=${preserveImmutableState})`, async () => {
+      const store = createStore({ preserveImmutableState });
+      const child = createModule({
+        slice: 'nested/child',
+        initialState: { value: 1 },
+        actions: {},
+      });
+      const sibling = createModule({
+        slice: 'nested/sibling',
+        initialState: { value: 2 },
+        actions: {},
+      });
+
+      await store.loadModule(child);
+      await store.loadModule(sibling);
+      await flush(store);
+
+      await store.unloadModule(child, true);
+      await flush(store);
+
+      const nested = await readState<any>(store, 'nested');
+      expect(Object.hasOwn(nested, 'child')).toBeFalse();
+      expect(Object.keys(nested)).not.toContain('child');
+      expect(nested.sibling).toEqual({ value: 2 });
+
+      const root = await readState<any>(store, '*');
+      expect(Object.hasOwn(root.nested, 'child')).toBeFalse();
+    });
+  }
+
+  it('keeps a module fully registered when the clear-state stage fails', async () => {
+    const store = createStore({ preserveImmutableState: false });
+    const mod = createModule({
+      slice: 'guarded/child',
+      initialState: { count: 0 },
+      dependencies: { api: 'dep' },
+      actions: {
+        inc: action('INC', (state: any) => ({ count: (state?.count ?? 0) + 1 })),
+      },
+    });
+
+    await store.loadModule(mod);
+    await flush(store);
+
+    const root = store.middlewareAPI.getState() as any;
+    const guarded = root.guarded;
+    Object.defineProperty(root, 'guarded', {
+      configurable: true,
+      enumerable: true,
+      get() {
+        throw new Error('accessor reads are unsupported');
+      },
+    });
+
+    await expectAsync(store.unloadModule(mod, true)).toBeRejectedWithError(/accessors/);
+
+    Object.defineProperty(root, 'guarded', {
+      configurable: true,
+      enumerable: true,
+      writable: true,
+      value: guarded,
+    });
+
+    expect(await readState<any>(store, 'guarded/child')).toEqual({ count: 0 });
+    expect(store.middlewareAPI.dependencies().api).toBe('dep');
+    expect((await readState<any>(store, 'system'))._modules).toContain('guarded/child');
+
+    await store.dispatch({ type: 'guarded/child/INC' });
+    expect((await readState<any>(store, 'guarded/child')).count).toBe(1);
+  });
+
+  it('keeps a module fully registered when the clear-state commit fails', async () => {
+    const store = createStore({ preserveImmutableState: false });
+    const mod = createModule({
+      slice: 'atomic-parent/atomic-child',
+      initialState: { count: 0 },
+      dependencies: { api: 'dep' },
+      actions: {
+        inc: action('INC', (state: any) => {
+          state.count = (state?.count ?? 0) + 1;
+        }),
+      },
+    });
+
+    await store.loadModule(mod);
+    await flush(store);
+
+    const root = store.middlewareAPI.getState() as any;
+    const parent = root['atomic-parent'];
+    const child = parent['atomic-child'];
+    Object.defineProperty(parent, 'atomic-child', {
+      configurable: false,
+      enumerable: true,
+      writable: true,
+      value: child,
+    });
+
+    await expectAsync(store.unloadModule(mod, true)).toBeRejectedWithError(/mutable/);
+
+    expect(await readState<any>(store, 'atomic-parent/atomic-child')).toEqual({ count: 0 });
+    expect(store.middlewareAPI.dependencies().api).toBe('dep');
+    expect((await readState<any>(store, 'system'))._modules).toContain(
+      'atomic-parent/atomic-child',
+    );
+
+    await store.dispatch({ type: 'atomic-parent/atomic-child/INC' });
+    expect((await readState<any>(store, 'atomic-parent/atomic-child')).count).toBe(1);
   });
 
   it('middlewareAPI.getState supports undefined, *, string paths, and array paths', async () => {
