@@ -1,5 +1,6 @@
 import { atom } from '@epikodelabs/streamix';
 import { createSelectorProxy } from './selector-proxy';
+import { bindViewNotifications } from './view-notifications';
 import { isAction } from '../lib';
 import type { ActionCreator, BoundActions, FeatureModule, Store, Streams, Selector, ViewAttachment } from '../lib';
 
@@ -338,60 +339,6 @@ function initializeDataStreams<
   moduleInstance.selectors = boundSelectors;
 }
 
-function bindViewNotifications<T>(
-  source: T,
-  getAttachedViews: () => Set<ViewAttachment>
-): T {
-  const notifyViews = () => {
-    for (const view of getAttachedViews()) {
-      if (typeof view === 'function') {
-        view();
-        continue;
-      }
-
-      if (typeof view.markForCheck === 'function') {
-        view.markForCheck();
-        continue;
-      }
-
-      if (typeof view.detectChanges === 'function') {
-        view.detectChanges();
-      }
-    }
-  };
-
-  const wrapped = Object.create(source as object);
-  // `data$` is an Atom, while the callable `selectors[key]` remains a plain
-  // selector function. Both delegate to the same tracked source.
-  Object.defineProperty(wrapped, 'type', { value: 'atom', enumerable: true });
-
-  wrapped.subscribe = (nextOrObserver: any) =>
-    (source as any).subscribe((value: unknown) => {
-      const next =
-        typeof nextOrObserver === 'function'
-          ? nextOrObserver
-          : typeof nextOrObserver?.next === 'function'
-            ? (nextValue: unknown) => nextOrObserver.next(nextValue)
-            : undefined;
-
-      if (!next) {
-        notifyViews();
-        return;
-      }
-
-      const result = next(value);
-      if (result && typeof result.then === 'function') {
-        void Promise.resolve(result).finally(notifyViews);
-        return result;
-      }
-
-      notifyViews();
-      return result;
-    });
-
-  return wrapped as T;
-}
-
 /**
  * Initializes module actions to dispatch through the store.
  *
@@ -458,6 +405,18 @@ function isActionCreator(obj: any): obj is ActionCreator {
  * - If multiple modules are provided, calls `store.populate()` for batch registration.
  * - If a single module is provided, calls `store.loadModule()` to initialize it.
  *
+ * @remarks
+ * This helper starts the queued operation and immediately returns the module
+ * array. The return value is not a completion signal: awaiting it does not wait
+ * for installation, and installation failures are not surfaced to the caller.
+ * Use `store.loadModule(module)` or `store.populate(...modules)` when you need
+ * to wait for completion or handle rejection.
+ *
+ * @example
+ * registerModule(store, featureA, featureB);
+ * // Wait for the same installation instead:
+ * await store.populate(featureA, featureB);
+ *
  * @template State Module state type.
  * @template ActionTypes Action string union.
  * @template Actions Shape of module actions.
@@ -490,6 +449,17 @@ function registerModule<
  *
  * - Calls `store.unloadModule()` for each module.
  * - Optionally clears the module's state from the store.
+ *
+ * @remarks
+ * This helper queues the unload operations and immediately returns the modules.
+ * Awaiting the return value does not wait for unloading, and failures are not
+ * surfaced. Use `store.unloadModule(module, clearState)` when completion or
+ * rejection matters.
+ *
+ * @example
+ * unregisterModule(store, feature);
+ * // Wait for the same unload instead:
+ * await store.unloadModule(feature, true);
  *
  * @template State Module state type.
  * @template ActionTypes Action string union.
@@ -529,6 +499,28 @@ function unregisterModule<
   return modules;
 }
 
+/**
+ * Populates the store with one or more modules.
+ *
+ * @remarks
+ * This helper queues `store.populate()` and immediately returns the modules.
+ * Awaiting the return value does not wait for installation; call
+ * `store.populate(...modules)` directly to observe completion or failure.
+ *
+ * @example
+ * populateStore(store, featureA, featureB);
+ * // Wait for the same installation instead:
+ * await store.populate(featureA, featureB);
+ *
+ * @template State Module state type.
+ * @template ActionTypes Action string union.
+ * @template Actions Shape of module actions.
+ * @template Selectors Shape of module selectors.
+ * @template Dependencies Shape of module dependencies.
+ * @param {Store<State>} store The store instance.
+ * @param {...FeatureModule<State, ActionTypes, Actions, Selectors, Dependencies>} modules One or more modules to populate.
+ * @returns {FeatureModule<State, ActionTypes, Actions, Selectors, Dependencies>[]} The modules that were passed in.
+ */
 function populateStore<
   State,
   ActionTypes extends string,

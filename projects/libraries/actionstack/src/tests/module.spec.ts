@@ -356,6 +356,39 @@ describe("module", () => {
       unsubscribe();
     });
 
+    it("forwards previous values to data$ callback subscribers", async () => {
+      const store = createStore<any>();
+
+      const mod = createModule({
+        slice: "previous-values",
+        initialState: { count: 0 },
+        actions: {
+          inc: action("INC", (state: any) => ({ count: (state?.count ?? 0) + 1 })),
+        },
+        selectors: {
+          count: selector((s: any) => s.count),
+        },
+      });
+
+      await store.loadModule(mod);
+      await store.dispatch({ type: "TEST/FLUSH" });
+
+      const emissions: Array<[number, unknown]> = [];
+      const unsubscribe = mod.data$.count.subscribe(
+        (value: number, previous: unknown) => {
+          emissions.push([value, previous]);
+        },
+      );
+
+      expect(emissions.length).toBe(1);
+      expect(emissions[0][0]).toBe(0);
+
+      await store.dispatch({ type: "previous-values/INC" });
+
+      expect(emissions[emissions.length - 1]).toEqual([1, 0]);
+      unsubscribe();
+    });
+
     it("provides current selector state after resubscribing", async () => {
       const store = createStore<any>();
 
