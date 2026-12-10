@@ -13,6 +13,12 @@ describe("hash", () => {
     expect(hash("abc").length).toBe(3);
   });
 
+  it("hash() always emits base36 characters", () => {
+    for (const input of ["", "abc", "Z".repeat(200), "negative", "😀"]) {
+      expect(hash(input)).toMatch(/^[0-9a-z]{3}$/);
+    }
+  });
+
   it("generateToken() produces a valid token and isValidToken() validates it", () => {
     const token = generateToken();
     expect(token.split(".")).toHaveSize(10);

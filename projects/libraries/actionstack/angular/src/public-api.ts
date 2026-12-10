@@ -8,10 +8,19 @@ import { DestroyRef, NgZone, inject, signal } from '@angular/core';
 import type { Signal, WritableSignal } from '@angular/core';
 import type { Atom } from '@epikodelabs/streamix';
 
+/**
+ * Options for binding an atom to an Angular signal.
+ *
+ * @template T The atom value type.
+ */
 export interface AtomToSignalOptions<T> {
+  /** Value exposed before the atom emits. */
   initialValue?: T;
+  /** Scope that unsubscribes when destroyed; defaults to the injection context. */
   destroyRef?: DestroyRef;
+  /** Zone used to deliver emissions; defaults to the injection context. */
   zone?: NgZone;
+  /** Handles source errors; defaults to `console.error`. */
   onError?: (error: unknown) => void;
 }
 
@@ -31,6 +40,16 @@ function tryInjectZone(): NgZone | undefined {
   }
 }
 
+/**
+ * Converts a Streamix atom into a read-only Angular signal.
+ *
+ * The subscription runs inside the provided (or injected) zone and is released
+ * when the destroy scope is destroyed.
+ *
+ * @param source Atom to observe.
+ * @param options Binding options.
+ * @returns A signal that tracks the atom's current value.
+ */
 export function atomToSignal<T>(
   source: Atom<T>,
   options: AtomToSignalOptions<T> = {}

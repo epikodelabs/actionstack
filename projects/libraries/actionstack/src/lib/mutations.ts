@@ -3,6 +3,7 @@
 // through Node's type stripping.
 import type { Tree } from './types';
 
+/** A path of property keys relative to the state root. */
 export type StatePath = PropertyKey[];
 type Write = { target: any; key: PropertyKey; value?: any; remove?: boolean; op?: CollectionOp };
 
@@ -13,6 +14,7 @@ type CollectionOp =
   | { kind: 'clear' }
   | { kind: 'time'; value: number };
 
+/** Date methods treated as reads (not writes) during draft tracking. */
 export const DATE_READS: PropertyKey[] = [
   'getTime', 'valueOf', 'toString', 'toDateString', 'toTimeString', 'toISOString', 'toJSON',
   'toUTCString', 'toGMTString', 'toLocaleString', 'toLocaleDateString', 'toLocaleTimeString',
@@ -44,6 +46,7 @@ function applyOp(target: any, op: CollectionOp): void {
 export const isCollection = (value: any): boolean => value !== null && typeof value === 'object' &&
   [Map.prototype, Set.prototype, Date.prototype].includes(Object.getPrototypeOf(value));
 
+/** True for plain objects and arrays that Actionstack may mutate. */
 export const isContainer = (value: any): boolean => value !== null &&
   typeof value === 'object' && (Array.isArray(value) ||
     Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null);
@@ -86,28 +89,13 @@ export function validateTree(value: any, seen = new WeakSet<object>(), identity 
   }
 }
 
+/** True when `a` is a prefix of (or equal to) `b`. */
 export const prefix = (a: StatePath, b: StatePath): boolean =>
   a.length <= b.length && a.every((key, index) => key === b[index]);
+/** True when one path is a prefix of the other. */
 export const overlaps = (a: StatePath, b: StatePath): boolean => prefix(a, b) || prefix(b, a);
 
-/**
- * Updates a nested state object by applying a change to the specified path and value.
- * Ensures that intermediate nodes in the state are properly cloned or created, preserving immutability
- * for unchanged branches. Tracks visited nodes in the provided object tree to avoid redundant updates.
- *
- * Re-exported publicly from the utils module. Also powers the store's immutable
- * commits (`preserveImmutableState: true`): a replaced slice is installed along
- * its path without touching the previous tree.
- *
- * @param initialState - The state tree to update.
- * @param path - Path to the value being replaced, relative to the state root.
- * @param value - The new value for the leaf.
- * @param objTree - Change tree tracking cloned branches. Reuse it only for
- * disjoint paths applied to the state returned by the previous call; pass `{}`
- * for a fresh change set.
- * @returns A new state tree that shares every unchanged branch with `initialState`.
- * @throws When `objTree` is reused for a path that overlaps an earlier write.
- */
+/** Builds the error thrown when a change tree is reused for overlapping paths. */
 function overlapError(path: string[], length: number): Error {
   return new Error(
     `applyChange cannot reuse a change tree for overlapping paths ("${path
@@ -158,6 +146,24 @@ function assertDisjointPath(path: string[], objTree: Tree<boolean>): void {
   }
 }
 
+/**
+ * Updates a nested state object by applying a change to the specified path and value.
+ * Ensures that intermediate nodes in the state are properly cloned or created, preserving immutability
+ * for unchanged branches. Tracks visited nodes in the provided object tree to avoid redundant updates.
+ *
+ * Re-exported publicly from the utils module. Also powers the store's immutable
+ * commits (`preserveImmutableState: true`): a replaced slice is installed along
+ * its path without touching the previous tree.
+ *
+ * @param initialState - The state tree to update.
+ * @param path - Path to the value being replaced, relative to the state root.
+ * @param value - The new value for the leaf.
+ * @param objTree - Change tree tracking cloned branches. Reuse it only for
+ * disjoint paths applied to the state returned by the previous call; pass `{}`
+ * for a fresh change set.
+ * @returns A new state tree that shares every unchanged branch with `initialState`.
+ * @throws When `objTree` is reused for a path that overlaps an earlier write.
+ */
 export function applyChange(initialState: any, path: string[], value: any, objTree: Tree<boolean>): any {
   assertDisjointPath(path, objTree);
 
@@ -198,6 +204,11 @@ function deepFreezeState(value: any): any {
   return Object.freeze(value);
 }
 
+/**
+ * Stages draft mutations privately, then validates and applies them atomically
+ * either in place (mutable mode) or as a structurally shared tree (immutable
+ * mode).
+ */
 export class MutationBatch {
   private identities = new WeakMap<object, any>();
   private writes: Write[] = [];
