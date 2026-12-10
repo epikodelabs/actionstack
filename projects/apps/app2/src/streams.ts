@@ -1,6 +1,6 @@
 // Demonstrates hooking Streamix into UI intent -> ActionStack store updates
 import { atom, buffer, filter, map, pipe, tap, withLatestFrom } from '@epikodelabs/streamix';
-import type { Subscription } from '@epikodelabs/streamix';
+import type { Atom, Subscription } from '@epikodelabs/streamix';
 import { counter } from './store';
 
 // UI intents
@@ -16,9 +16,9 @@ subscriptions.push(
   pipe(
     incrementClicks$,
     buffer(200),
-    filter((clicks) => clicks.length > 0),
-    map((clicks) => clicks.reduce((sum, val) => sum + val, 0)),
-    tap((total) => counter.actions.increment(total))
+    filter((clicks: number[]) => clicks.length > 0),
+    map((clicks: number[]) => clicks.reduce((sum: number, val: number) => sum + val, 0)),
+    tap((total: number) => counter.actions.increment(total))
   ).subscribe(() => {}),
 
 
@@ -27,7 +27,7 @@ subscriptions.push(
   pipe(
     decrementClicks$,
     withLatestFrom(counter.data$.count),
-    filter(([, value]) => value > 9),
+    filter(([, value]: [unknown, number | Atom<number>]) => (value as number) > 9),
     tap(() => counter.actions.decrement(1))
   ).subscribe(() => {}),
 

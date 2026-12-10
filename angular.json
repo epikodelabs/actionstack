@@ -76,24 +76,6 @@
           "options": {
             "buildTarget": "app1:build"
           }
-        },
-        "test": {
-          "builder": "@angular-devkit/build-angular:karma",
-          "options": {
-            "main": "projects/apps/app1/src/test.ts",
-            "polyfills": "projects/apps/app1/src/polyfills.ts",
-            "tsConfig": "projects/apps/app1/tsconfig.spec.json",
-            "karmaConfig": "projects/apps/app1/karma.conf.js",
-            "inlineStyleLanguage": "scss",
-            "assets": [
-              "projects/apps/app1/src/favicon.ico",
-              "projects/apps/app1/src/assets"
-            ],
-            "styles": [
-              "projects/apps/app1/src/styles.scss"
-            ],
-            "scripts": []
-          }
         }
       }
     },
@@ -103,52 +85,85 @@
       "sourceRoot": "projects/apps/app2/src",
       "prefix": "app",
       "architect": {
-        "build": {
+        "application": {
           "builder": "@angular-devkit/build-angular:application",
           "options": {
-            "outputPath": "dist/app2",
+            "outputPath": "dist/apps/app2",
             "index": "projects/apps/app2/src/index.html",
-            "browser": "projects/apps/app2/src/main.tsx",
-            "tsConfig": "projects/apps/app2/tsconfig.app.json",
+            "browser": ".angular/.streamix/app2/src/main.tsx",
+            "polyfills": [],
+            "tsConfig": ".angular/.streamix/app2/tsconfig.app.json",
             "allowedCommonJsDependencies": [
               "react",
               "react-dom",
               "react/jsx-runtime"
             ],
-            "assets": [
-              {
-                "glob": "**/*",
-                "input": "projects/apps/app2/public"
-              }
-            ]
+            "assets": [],
+            "styles": [],
+            "scripts": [],
+            "define": {
+              "import.meta.env.DEV": "false"
+            }
           },
           "configurations": {
             "production": {
-              "budgets": [
-                {
-                  "type": "initial",
-                  "maximumWarning": "500kb",
-                  "maximumError": "1mb"
-                }
-              ],
               "outputHashing": "all"
             },
             "development": {
               "optimization": false,
               "extractLicenses": false,
-              "sourceMap": true
+              "sourceMap": true,
+              "define": {
+                "import.meta.env.DEV": "true"
+              }
+            }
+          },
+          "defaultConfiguration": "production"
+        },
+        "build": {
+          "builder": "@epikodelabs/streamix/react/builder:application",
+          "options": {
+            "delegateTarget": "app2:application",
+            "sourceRoot": "projects/apps/app2/src"
+          },
+          "configurations": {
+            "production": {
+              "outputHashing": "all",
+              "introspection": false
+            },
+            "development": {
+              "optimization": false,
+              "extractLicenses": false,
+              "sourceMap": true,
+              "introspection": false
             }
           },
           "defaultConfiguration": "production"
         },
         "serve": {
+          "builder": "@epikodelabs/streamix/react/builder:application",
+          "options": {
+            "delegateTarget": "app2:dev-server",
+            "sourceRoot": "projects/apps/app2/src"
+          },
+          "configurations": {
+            "production": {
+              "introspection": false
+            },
+            "development": {
+              "introspection": false
+            }
+          },
+          "defaultConfiguration": "development"
+        },
+        "dev-server": {
           "builder": "@angular-devkit/build-angular:dev-server",
           "configurations": {
             "production": {
-              "buildTarget": "app2:build:production"
+              "buildTarget": "app2:application:production"
             },
             "development": {
-              "buildTarget": "app2:build:development"
+              "buildTarget": "app2:application:development"
             }
           },
           "defaultConfiguration": "development"
@@ -175,14 +190,6 @@
             }
           },
           "defaultConfiguration": "production"
-        },
-        "test": {
-          "builder": "@angular-devkit/build-angular:karma",
-          "options": {
-            "main": "projects/libraries/actionstack/src/test.ts",
-            "tsConfig": "projects/libraries/actionstack/tsconfig.spec.json",
-            "karmaConfig": "projects/libraries/actionstack/karma.conf.js"
-          }
         }
       }
     }
