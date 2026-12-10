@@ -1,4 +1,4 @@
-import { addMessage } from './../messages/messages.slice';
+import { addMessage, messagesModule } from './../messages/messages.slice';
 import { createModule, thunk } from '@epikodelabs/actionstack';
 import { action, selector } from '@epikodelabs/actionstack';
 import type { Hero } from '../hero';
@@ -51,13 +51,13 @@ export const loadHeroFailure = action(
 );
 
 export const loadHero = thunk("LOAD_HERO", (id: number) => async (dispatch: any, _getState: any, { heroService }: any) => {
-    await dispatch(loadHeroRequest());
+    await dispatch({ ...loadHeroRequest(), type: heroDetailsModule.actions.loadHeroRequest.type });
     try {
       const hero = await heroService.getHero(id) as Hero;
-      await dispatch(addMessage(`HeroService: fetched hero id=${id}`));
-      await dispatch(loadHeroSuccess({ hero }));
+      await dispatch({ ...addMessage(`HeroService: fetched hero id=${id}`), type: messagesModule.actions.addMessage.type });
+      await dispatch({ ...loadHeroSuccess({ hero }), type: heroDetailsModule.actions.loadHeroSuccess.type });
     } catch (error: any) {
-      await dispatch(loadHeroFailure({ error }));
+      await dispatch({ ...loadHeroFailure({ error }), type: heroDetailsModule.actions.loadHeroFailure.type });
     }
   });
 
@@ -71,8 +71,8 @@ export const renameHeroSuccess = action(
 
 export const renameHero = thunk("RENAME_HERO", (id: number, name: string) => async (dispatch: any, _getState: any, { heroService }: any) => {
     const hero = await heroService.renameHero(id, name) as Hero;
-    await dispatch(renameHeroSuccess({ hero }));
-    await dispatch(addMessage(`HeroService: renamed hero id=${id} to ${name}`));
+    await dispatch({ ...renameHeroSuccess({ hero }), type: heroDetailsModule.actions.renameHeroSuccess.type });
+    await dispatch({ ...addMessage(`HeroService: renamed hero id=${id} to ${name}`), type: messagesModule.actions.addMessage.type });
   });
 
 // Selectors

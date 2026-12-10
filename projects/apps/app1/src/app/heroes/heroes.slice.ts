@@ -1,4 +1,4 @@
-import { addMessage } from './../messages/messages.slice';
+import { addMessage, messagesModule } from './../messages/messages.slice';
 import { action, createModule, createThunk, selector } from '@epikodelabs/actionstack';
 
 import type { Hero } from '../hero';
@@ -57,11 +57,11 @@ export const loadHeroes = createThunk(
     try {
       const heroes: Hero[] = await heroService.getHeroes();
 
-      await dispatch(getHeroesSuccess(heroes));
-      await dispatch(addMessage('HeroService: fetched heroes'));
+      await dispatch({ ...getHeroesSuccess(heroes), type: heroesModule.actions.getHeroesSuccess.type });
+      await dispatch({ ...addMessage('HeroService: fetched heroes'), type: messagesModule.actions.addMessage.type });
     } catch (error: any) {
-      await dispatch(getHeroesFailure({ error }));
-      await dispatch(addMessage('HeroService: failed to fetch heroes'));
+      await dispatch({ ...getHeroesFailure({ error }), type: heroesModule.actions.getHeroesFailure.type });
+      await dispatch({ ...addMessage('HeroService: failed to fetch heroes'), type: messagesModule.actions.addMessage.type });
     }
   },
   [
