@@ -116,6 +116,22 @@ function overlapError(path: string[], length: number): Error {
   );
 }
 
+/** Reads only own properties: inherited values (including `__proto__`) are not
+ * part of a state path and must never be traversed or cloned. */
+const own = (target: any, key: string): any =>
+  Object.hasOwn(target, key) ? target[key] : undefined;
+
+/** Defines an own data property, so a `__proto__` path segment creates a plain
+ * key instead of mutating the object's prototype. */
+const defineOwn = (target: any, key: string, value: any): void => {
+  Object.defineProperty(target, key, {
+    value,
+    writable: true,
+    enumerable: true,
+    configurable: true,
+  });
+};
+
 /**
  * Rejects a path that overlaps a write already recorded in `objTree`.
  *
@@ -129,7 +145,7 @@ function assertDisjointPath(path: string[], objTree: Tree<boolean>): void {
   let tree: any = objTree;
 
   for (let i = 0; i < path.length; i++) {
-    const marker = tree[path[i]];
+    const marker = own(tree, path[i]);
 
     if (i === path.length - 1) {
       if (marker !== undefined) throw overlapError(path, i + 1);
@@ -155,12 +171,17 @@ export function applyChange(initialState: any, path: string[], value: any, objTr
     const key = path[i];
     if (i === path.length - 1) {
       // Reached the leaf node, update its value
-      currentObj[key] = value;
-      objTree[key] = true;
+      defineOwn(currentObj, key, value);
+      defineOwn(objTree, key, true);
     } else {
-      // Continue traversal
-      currentObj = currentObj[key] = objTree[key] ? currentObj[key] : clone(currentObj[key]);
-      objTree = (objTree[key] = objTree[key] ?? {}) as any;
+      // Continue traversal, cloning only branches not already tracked.
+      const existing = own(currentObj, key);
+      const next = own(objTree, key) ? existing : clone(existing);
+      defineOwn(currentObj, key, next);
+      const branch = own(objTree, key) ?? {};
+      defineOwn(objTree, key, branch);
+      currentObj = next;
+      objTree = branch as Tree<boolean>;
     }
   }
   return currentState;
