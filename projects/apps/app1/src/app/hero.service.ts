@@ -51,3 +51,10 @@ export class HeroService {
     });
   }
 }
+
+/**
+ * Shared service instance used by every feature module. Reusing the same
+ * instance avoids duplicate dependency warnings when modules are loaded
+ * together.
+ */
+export const heroService = new HeroService();

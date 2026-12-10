@@ -4,19 +4,27 @@
   <p class="lede">Pick a hero to inspect their profile.</p>
 </section>
 
-<ng-container *atom="heroes as heroList">
-  @if (heroList?.length) {
-    <div class="hero-list">
-      @for (hero of heroList; track hero.id) {
-        <a class="hero-row" [routerLink]="['/details', hero.id]">
-          <span class="avatar" [style.--hue]="hue(hero.id)">{{ initials(hero.name) }}</span>
-          <span class="hero-row__name">{{ hero.name }}</span>
-          <span class="pill">#{{ hero.id }}</span>
-          <span class="chevron" aria-hidden="true">→</span>
-        </a>
-      }
+<ng-container *atom="error as loadError">
+  @if (loadError) {
+    <div class="empty" role="alert">
+      Could not load the roster: {{ loadError.message }}
     </div>
   } @else {
-    <div class="empty">Loading the roster…</div>
+    <ng-container *atom="heroes as heroList">
+      @if (heroList?.length) {
+        <div class="hero-list">
+          @for (hero of heroList; track hero.id) {
+            <a class="hero-row" [routerLink]="['/details', hero.id]">
+              <span class="avatar" [style.--hue]="hue(hero.id)">{{ initials(hero.name) }}</span>
+              <span class="hero-row__name">{{ hero.name }}</span>
+              <span class="pill">#{{ hero.id }}</span>
+              <span class="chevron" aria-hidden="true">→</span>
+            </a>
+          }
+        </div>
+      } @else {
+        <div class="empty">Loading the roster…</div>
+      }
+    </ng-container>
   }
 </ng-container>

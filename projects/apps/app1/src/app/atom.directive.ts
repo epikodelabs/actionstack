@@ -30,6 +30,8 @@ export class AtomDirective<T = unknown> implements OnChanges, OnDestroy {
 
   private unsubscribe?: Subscription;
   private viewRef?: EmbeddedViewRef<AtomContext>;
+  private collectionViews: EmbeddedViewRef<AtomContext>[] = [];
+  private rendering: 'none' | 'value' | 'collection' = 'none';
   private readonly context: AtomContext = {
     $implicit: undefined,
     atom: undefined,
@@ -67,6 +69,7 @@ export class AtomDirective<T = unknown> implements OnChanges, OnDestroy {
 
   private bindValue(source: AtomInput<any> | null | undefined): void {
     this.unbind();
+    this.clearViews();
 
     if (isDependencySource<any>(source)) {
       this.renderValue(source.value);
@@ -83,6 +86,7 @@ export class AtomDirective<T = unknown> implements OnChanges, OnDestroy {
 
   private bindCollection(source: AtomInput<Iterable<any>> | null | undefined): void {
     this.unbind();
+    this.clearViews();
 
     if (isDependencySource<Iterable<any>>(source)) {
       this.renderCollection(source.value);
@@ -102,15 +106,26 @@ export class AtomDirective<T = unknown> implements OnChanges, OnDestroy {
     this.unsubscribe = undefined;
   }
 
+  private clearViews(): void {
+    this.viewContainerRef.clear();
+    this.viewRef = undefined;
+    this.collectionViews = [];
+    this.rendering = 'none';
+  }
+
   private renderValue(value: any): void {
     this.context.$implicit = value;
     this.context.atom = value;
     this.context.atomOf = undefined;
 
     if (value === undefined) {
-      this.viewContainerRef.clear();
-      this.viewRef = undefined;
+      this.clearViews();
       return;
+    }
+
+    if (this.rendering !== 'value') {
+      this.clearViews();
+      this.rendering = 'value';
     }
 
     if (!this.viewRef) {
@@ -124,19 +139,29 @@ export class AtomDirective<T = unknown> implements OnChanges, OnDestroy {
   }
 
   private renderCollection(source: Iterable<any> | undefined): void {
-    this.viewContainerRef.clear();
-    this.viewRef = undefined;
-
     if (source === undefined) {
+      this.clearViews();
       return;
+    }
+
+    if (this.rendering !== 'collection') {
+      this.clearViews();
+      this.rendering = 'collection';
     }
 
     const items = Array.isArray(source) ? source : Array.from(source);
     const count = items.length;
 
+    // Reuse the existing embedded views instead of rebuilding every row on
+    // each emission. Extra views are removed from the end.
+    for (let index = this.collectionViews.length - 1; index >= count; index -= 1) {
+      this.viewContainerRef.remove(index);
+    }
+    this.collectionViews.length = Math.min(this.collectionViews.length, count);
+
     for (let index = 0; index < count; index += 1) {
       const item = items[index];
-      this.viewContainerRef.createEmbeddedView(this.templateRef, {
+      const context: AtomContext = {
         $implicit: item,
         atom: item,
         atomOf: items,
@@ -146,7 +171,18 @@ export class AtomDirective<T = unknown> implements OnChanges, OnDestroy {
         last: index === count - 1,
         even: index % 2 === 0,
         odd: index % 2 !== 0,
-      });
+      };
+
+      const existing = this.collectionViews[index];
+      if (existing) {
+        Object.assign(existing.context, context);
+        existing.detectChanges();
+      } else {
+        this.collectionViews[index] = this.viewContainerRef.createEmbeddedView(
+          this.templateRef,
+          context
+        );
+      }
     }
   }
 
