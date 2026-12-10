@@ -16,6 +16,7 @@ import { heroesModule } from './heroes.slice';
 })
 export class HeroesComponent implements OnInit, OnDestroy {
   heroes?: Atom<Hero[]>;
+  error?: Atom<Error | null>;
   readonly hue = heroHue;
   readonly initials = heroInitials;
 
@@ -24,6 +25,7 @@ export class HeroesComponent implements OnInit, OnDestroy {
   async ngOnInit() {
     await store.loadModule(heroesModule);
     this.heroes = heroesModule.data$.selectHeroes;
+    this.error = heroesModule.data$.selectError;
     this.changeDetector.markForCheck();
 
     this.getHeroes();
