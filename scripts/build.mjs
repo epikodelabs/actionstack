@@ -19,7 +19,7 @@ const angularCli = path.join(
 
 if (!existsSync(angularCli)) {
   console.error(
-    'Angular CLI is not installed. Run npm install before building Streamix.',
+    'Angular CLI is not installed. Run npm install before building Actionstack.',
   );
   process.exitCode = 1;
 } else {
@@ -27,7 +27,7 @@ if (!existsSync(angularCli)) {
   //
   //   Math.max(1, Math.min(availableParallelism() - 1, 8))
   //
-  // Streamix has several secondary entry points. Concurrent ng-packagr
+  // Actionstack has several secondary entry points. Concurrent ng-packagr
   // transforms each create their own Ora spinner, which causes terminal
   // corruption warnings. Restrict the build process to one available worker
   // so ng-packagr schedules entry points sequentially.
