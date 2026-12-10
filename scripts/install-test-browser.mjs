@@ -40,29 +40,39 @@ const browsers =
     ? process.argv.slice(2)
     : ['chromium'];
 
-const child = spawn(
-  process.execPath,
-  [
-    playwrightCli,
-    'install',
-    '--with-deps',
-    ...browsers,
-  ],
-  {
-    stdio: 'inherit',
-  },
-);
+function install(args) {
+  return new Promise((resolve) => {
+    const child = spawn(process.execPath, [playwrightCli, ...args], {
+      stdio: 'inherit',
+    });
 
-child.on('error', (error) => {
-  console.error(error);
-  process.exitCode = 1;
-});
+    child.on('error', (error) => {
+      console.error(error);
+      resolve(1);
+    });
 
-child.on('exit', (code, signal) => {
-  if (signal) {
-    process.kill(process.pid, signal);
-    return;
-  }
+    child.on('exit', (code, signal) => {
+      if (signal) {
+        process.kill(process.pid, signal);
+        resolve(1);
+        return;
+      }
 
-  process.exitCode = code ?? 1;
-});
+      resolve(code ?? 1);
+    });
+  });
+}
+
+let exitCode = await install(['install', '--with-deps', ...browsers]);
+
+if (exitCode !== 0) {
+  // Newer Ubuntu runner images occasionally lack the font packages that
+  // `--with-deps` asks apt for. The browser binaries themselves do not need
+  // them, so retry without the system dependency step before failing CI.
+  console.warn(
+    'Playwright could not install system dependencies; retrying without --with-deps.',
+  );
+  exitCode = await install(['install', ...browsers]);
+}
+
+process.exitCode = exitCode;
