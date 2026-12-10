@@ -1,13 +1,11 @@
 {
   "srcDirs": [
     "./projects/libraries/actionstack/src/lib",
-    "./projects/libraries/actionstack/tools/src/lib",
-    "./projects/libraries/actionstack/tracking/src/lib"
+    "./projects/libraries/actionstack/tools/src/lib"
   ],
   "testDirs": [
     "./projects/libraries/actionstack/src/tests",
-    "./projects/libraries/actionstack/tools/src/tests",
-    "./projects/libraries/actionstack/tracking/src/tests"
+    "./projects/libraries/actionstack/tools/src/tests"
   ],
   "exclude": [
     "**/node_modules/**"
@@ -15,7 +13,7 @@
   "preserveOutputs": false,
   "outDir": "dist/.vite-jasmine-build",
   "browser": "chrome",
-  "headless": false,
+  "headless": true,
   "coverage": false,
   "port": 8888,
   "viteBuildOptions": {
