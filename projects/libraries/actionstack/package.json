@@ -1,6 +1,6 @@
 {
   "name": "@epikodelabs/actionstack",
-  "version": "5.0.5",
+  "version": "5.0.6",
   "description": "Next-generation state management for reactive applications, built on Streamix for performance and simplicity.",
   "dependencies": {
     "tslib": "^2.8.1"
