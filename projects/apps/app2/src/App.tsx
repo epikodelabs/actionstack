@@ -2,15 +2,15 @@ import { useEffect, useState } from 'react';
 import { store } from './main';
 import { incrementClicks$, decrementClicks$, resetClicks$ } from './streams';
 
+const selectCount = (s: any) => s.counter.count;
+
 function useStore<T>(selector: (s: any) => T): T | undefined {
   const [state, setState] = useState<T | undefined>(undefined);
 
   useEffect(() => {
-    const subscription = store
-      .select(selector, 0 as any)
-      .subscribe((newValue: T) => {
-        setState(newValue);
-      });
+    const subscription = store.select(selector).subscribe((newValue: T) => {
+      setState(newValue);
+    });
 
     return () => {
       subscription();
@@ -21,7 +21,7 @@ function useStore<T>(selector: (s: any) => T): T | undefined {
 }
 
 export default function App() {
-  const count = useStore((s) => s.counter.count);
+  const count = useStore(selectCount);
   const [step, setStep] = useState(1);
 
   return (
