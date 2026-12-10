@@ -23,9 +23,6 @@
       "@epikodelabs/actionstack/tools": [
         "./projects/libraries/actionstack/tools/src/public-api.ts"
       ],
-      "@epikodelabs/actionstack/tracking": [
-        "./projects/libraries/actionstack/tracking/src/public-api.ts"
-      ],
       "@epikodelabs/actionstack": [
         "./projects/libraries/actionstack/src/public-api.ts"
       ]
