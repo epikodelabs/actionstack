@@ -400,7 +400,7 @@ export interface FeatureModule<
   detachView: (view: ViewAttachment) => FeatureModule<State, ActionTypes, Actions, Selectors, Dependencies>;
   init: (store: Store<any>) => FeatureModule<State, ActionTypes, Actions, Selectors, Dependencies>;
   configure: (store: Store<State>) => FeatureModule<State, ActionTypes, Actions, Selectors, Dependencies>;
-  destroy: (clearState?: boolean) => FeatureModule<State, ActionTypes, Actions, Selectors, Dependencies>;
+  destroy: (clearState?: boolean) => Promise<void>;
 }
 
 /**
@@ -490,7 +490,9 @@ function kindOf(val: any): string {
  * @returns string - The name of the constructor (if applicable), otherwise null.
  */
 function ctorName(val: any): string | null {
-  return typeof val.constructor === "function" ? val.constructor.name : null;
+  return val != null && typeof val.constructor === "function"
+    ? val.constructor.name
+    : null;
 }
 
 /**
@@ -504,7 +506,10 @@ function ctorName(val: any): string | null {
  * @returns boolean - True if the value is an Error, false otherwise.
  */
 function isError(val: any): boolean {
-  return val instanceof Error || typeof val.message === "string" && val.constructor && typeof val.constructor.stackTraceLimit === "number";
+  return val instanceof Error || (val != null &&
+    typeof val.message === "string" &&
+    val.constructor &&
+    typeof val.constructor.stackTraceLimit === "number");
 }
 
 /**
@@ -521,7 +526,10 @@ function isDate(val: any): boolean {
   if (val instanceof Date)
     return true;
 
-  return typeof val.toDateString === "function" && typeof val.getDate === "function" && typeof val.setDate === "function";
+  return val != null &&
+    typeof val.toDateString === "function" &&
+    typeof val.getDate === "function" &&
+    typeof val.setDate === "function";
 }
 
 /**

@@ -89,6 +89,8 @@ interface LogEntry {
   prevState: unknown;
   action: Action;
   error?: unknown;
+  /** Tracks a thrown value even when it is falsy (0, '', null, false). */
+  hasError?: boolean;
   took: number;
   nextState: unknown;
 }
@@ -105,7 +107,6 @@ interface LoggerOptions {
   actionTransformer?: (action: Action) => unknown;
   errorTransformer?: (error: unknown) => unknown;
   colors?: Colors;
-  transformer?: unknown;
   titleFormatter?: TitleFormatter;
 }
 
@@ -132,7 +133,6 @@ const defaults: LoggerOptions = {
     nextState: () => '#4CAF50',
     error: () => '#F20404',
   },
-  transformer: undefined,
 };
 
 function printBuffer(buffer: LogEntry[], options: LoggerOptions): void {
@@ -148,7 +148,7 @@ function printBuffer(buffer: LogEntry[], options: LoggerOptions): void {
   const isUsingDefaultFormatter = typeof options.titleFormatter === 'undefined';
 
   buffer.forEach((logEntry, key) => {
-    const { started, startedTime, action, prevState, error } = logEntry;
+    const { started, startedTime, action, prevState, error, hasError } = logEntry;
     let { took, nextState } = logEntry;
     const nextEntry = buffer[key + 1];
 
@@ -210,7 +210,7 @@ function printBuffer(buffer: LogEntry[], options: LoggerOptions): void {
       }
     }
 
-    if (error && errorLevel) {
+    if (hasError && errorLevel) {
       if (colors?.error) {
         const styles = `color: ${colors.error(error, prevState)}; font-weight: bold;`;
         logAtLevel(logger!, errorLevel, '%c error     ', styles, error);
@@ -259,7 +259,14 @@ function deepFreeze<T>(value: T, seen = new WeakSet<object>()): T {
 }
 
 function createStateSnapshot(state: unknown): unknown {
-  return deepFreeze(structuredClone(state));
+  try {
+    return deepFreeze(structuredClone(state));
+  } catch {
+    // State may contain functions, DOM nodes, or other values that
+    // structuredClone rejects. Log the live reference instead of failing the
+    // middleware.
+    return state;
+  }
 }
 
 const timer =
@@ -286,8 +293,6 @@ export const createLogger = (options: CreateLoggerOptions = {}): LoggerMiddlewar
   const { logger, stateTransformer, errorTransformer, predicate, logErrors } = loggerOptions;
 
   if (logger !== undefined) {
-    const logBuffer: LogEntry[] = [];
-
     loggerCreator = (api) => (next) => async (action) => {
       // Exit early if predicate function returns 'false'
       if (typeof predicate === 'function' && !predicate(api.getState, action)) {
@@ -295,8 +300,6 @@ export const createLogger = (options: CreateLoggerOptions = {}): LoggerMiddlewar
       }
 
       const logEntry: LogEntry = {} as LogEntry;
-
-      logBuffer.push(logEntry);
 
       logEntry.started = timer.now();
       logEntry.startedTime = new Date();
@@ -309,6 +312,7 @@ export const createLogger = (options: CreateLoggerOptions = {}): LoggerMiddlewar
           returnedValue = await next(action);
         } catch (e) {
           logEntry.error = errorTransformer!(e);
+          logEntry.hasError = true;
         }
       } else {
         returnedValue = await next(action);
@@ -317,10 +321,11 @@ export const createLogger = (options: CreateLoggerOptions = {}): LoggerMiddlewar
       logEntry.took = timer.now() - logEntry.started;
       logEntry.nextState = createStateSnapshot(stateTransformer!(api.getState()));
 
-      printBuffer(logBuffer, loggerOptions);
-      logBuffer.length = 0;
+      // Print this action's entry immediately. A shared buffer mixes
+      // concurrent actions and uses another action's state as nextState.
+      printBuffer([logEntry], loggerOptions);
 
-      if (logEntry.error) throw logEntry.error;
+      if (logEntry.hasError) throw logEntry.error;
       return returnedValue;
     };
   }

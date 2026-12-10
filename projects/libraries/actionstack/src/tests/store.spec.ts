@@ -721,6 +721,35 @@ describe('store', () => {
     );
   });
 
+  it('does not warn when modules share the same dependency instance', async () => {
+    const store = createStore();
+    await flush(store);
+    (console.warn as any).calls.reset();
+
+    class Service {}
+    const shared = new Service();
+
+    const a = createModule({
+      slice: 'sharedA',
+      initialState: {},
+      dependencies: { shared },
+      actions: {},
+    });
+    const b = createModule({
+      slice: 'sharedB',
+      initialState: {},
+      dependencies: { shared },
+      actions: {},
+    });
+
+    await store.loadModule(a);
+    await store.loadModule(b);
+    await flush(store);
+
+    expect(store.middlewareAPI.dependencies().shared).toBe(shared);
+    expect((console.warn as any).calls.any()).toBeFalse();
+  });
+
   it('awaitStatePropagation waits for browser idle when enabled', async () => {
     const store: any = createStore({ awaitStatePropagation: true });
     await flush(store);

@@ -124,12 +124,12 @@ describe("module", () => {
     });
 
     mod.configure(store);
-    mod.destroy();
+    const destruction = mod.destroy();
 
     expect(() => mod.configure(store)).toThrowError(/destruction is in progress/i);
 
     finishUnload();
-    await Promise.resolve();
+    await destruction;
 
     expect(() => mod.configure(store)).not.toThrow();
   });

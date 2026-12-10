@@ -138,8 +138,8 @@ function createModule<
       return this;
     },
 
-    destroy(clearState?: boolean) {
-      if (destroying) return this;
+    destroy(clearState?: boolean): Promise<void> {
+      if (destroying) return Promise.resolve();
 
       destroying = true;
       destroyed = true;
@@ -148,16 +148,17 @@ function createModule<
       loaded$.dispose();
 
       if (store && clearState !== false) {
-        void store.unloadModule(this, true).finally(() => {
+        // Return the queued unload so callers can wait before reusing the
+        // module instead of racing the destruction-in-progress guard.
+        return store.unloadModule(this, true).finally(() => {
           if (destroying) {
             finalizeDestroy();
           }
         });
-      } else {
-        finalizeDestroy();
       }
 
-      return this;
+      finalizeDestroy();
+      return Promise.resolve();
     }
   };
 

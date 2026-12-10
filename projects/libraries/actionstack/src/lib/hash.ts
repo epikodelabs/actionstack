@@ -17,10 +17,12 @@ export function salt(length: number) {
 export function hash(str: string) {
   let h = 0;
   for (let i = 0; i < str.length; i++) {
-    h = 31 * h + str.charCodeAt(i);
+    // Keep the accumulator unsigned: a negative value renders base-36 with a
+    // leading "-", which would leak into the token and break isValidToken().
+    h = (31 * h + str.charCodeAt(i)) >>> 0;
   }
   // Convert to base-36 string and pad with zeros
-  let hash = h.toString(36).padStart(3, "0");
+  const hash = h.toString(36).padStart(3, "0");
   // Return the first 3 characters of the hash
   return hash.slice(0, 3);
 }

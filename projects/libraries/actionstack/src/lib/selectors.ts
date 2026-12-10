@@ -10,9 +10,11 @@ export type Selector<T, R> = (state: T) => R;
  */
 export type AnySelector = (state: any) => any;
 
+/** State type accepted by a selector function. */
 export type StateOf<F> =
   F extends (state: infer S) => any ? S : never;
 
+/** Result type produced by a selector function. */
 export type ResultOf<F> =
   F extends (state: any) => infer R ? R : never;
 
@@ -100,7 +102,7 @@ export function selector(...fns: any[]): any {
     return (state: any) => {
       try {
         const v = sel(state);
-        return v == null ? undefined : v;
+        return v;
       } catch {
         return undefined;
       }
@@ -116,7 +118,7 @@ export function selector(...fns: any[]): any {
     for (let i = 0; i < inputs.length; i++) {
       const v = inputs[i](state);
 
-      if (v == null) {
+      if (v === undefined) {
         return undefined;
       }
 
@@ -196,7 +198,7 @@ export function selectorAsync(...fns: any[]): any {
     return async (state: any) => {
       try {
         const v = await sel(state);
-        return v == null ? undefined : v;
+        return v;
       } catch {
         return undefined;
       }
@@ -212,7 +214,7 @@ export function selectorAsync(...fns: any[]): any {
     for (let i = 0; i < inputs.length; i++) {
       const v = inputs[i](state);
 
-      if (v == null) {
+      if (v === undefined) {
         return undefined;
       }
 
@@ -291,7 +293,7 @@ function selectFromAtom<T, R>(
   // Cold selections must be readable synchronously, without requiring a
   // subscription. There is no upstream listener in this state, so always read
   // the latest upstream value instead of trusting an old cached projection.
-  const readCold = (safe = false): R => {
+  const readCold = (safe = false): R | undefined => {
     if (disposed || count > 0) return safe ? cache.safeValue : cache.value;
     try {
       const state = stateAtom.value;

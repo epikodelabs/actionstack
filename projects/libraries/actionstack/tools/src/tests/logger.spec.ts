@@ -76,6 +76,31 @@ describe("createLogger", () => {
     expect(custom.groupCollapsed).not.toHaveBeenCalled();
   });
 
+  it("rethrows falsy thrown values", async () => {
+    const custom = makeLogger();
+    const mw = createLogger({ logger: custom } as any);
+    const next = async () => {
+      throw 0;
+    };
+
+    await expectAsync(
+      (mw as any)({ getState: () => ({}) })(next)({ type: "TEST/FALSY" }),
+    ).toBeRejectedWith(0);
+    expect(custom.log).toHaveBeenCalled();
+  });
+
+  it("logs state containing uncloneable values without failing", async () => {
+    const custom = makeLogger();
+    const mw = createLogger({ logger: custom } as any);
+    const api = { getState: () => ({ fn: () => 1 }) } as any;
+    const next = jasmine.createSpy("next").and.resolveTo(undefined);
+
+    await (mw as any)(api)(next)({ type: "TEST/FN_STATE" });
+
+    expect(custom.group).toHaveBeenCalled();
+    expect(custom.groupEnd).toHaveBeenCalled();
+  });
+
   it("supports collapsed=true and uses groupCollapsed", async () => {
     const custom = makeLogger();
     const mw = createLogger({ logger: custom, collapsed: true } as any);

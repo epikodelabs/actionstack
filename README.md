@@ -34,10 +34,10 @@ projects/
 │       │   ├── actions.ts
 │       │   ├── selectors.ts
 │       │   ├── tracked-selectors.ts
-│       │   ├── current-source.ts
+│       │   ├── mutations.ts
+│       │   ├── selector-proxy.ts
 │       │   ├── queue.ts
 │       │   ├── starter.ts
-│       │   ├── angular.ts
 │       │   └── types.ts
 │       └── tools/
 │           └── src/lib/
@@ -57,12 +57,12 @@ The library is organized around several implementation areas:
 | `actions.ts`           | Action creators, thunks, and registries         |
 | `selectors.ts`         | Selector definitions and composition            |
 | `tracked-selectors.ts` | Dependency tracking and selective notifications |
-| `current-source.ts`    | Current-value reactive sources                  |
+| `mutations.ts`         | Draft staging, commit, and change application   |
+| `selector-proxy.ts`    | Lazy `data$` and selector bridging              |
 | `queue.ts`             | Action execution queue                          |
 | `starter.ts`           | Thunk middleware                                |
-| `angular.ts`           | Angular signal interoperability                 |
 
-The mutation engine implements transactional draft processing and in-place commits.
+The mutation engine implements transactional draft processing and in-place commits. The Angular integration lives in the `angular` secondary entry point (`angular/src/public-api.ts`).
 
 For its public behavior and usage patterns, see the [Mutation Guide](docs/MUTATIONS.md).
 
