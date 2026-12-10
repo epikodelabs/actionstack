@@ -1,4 +1,4 @@
-import { addMessage } from './../messages/messages.slice';
+import { addMessage, messagesModule } from './../messages/messages.slice';
 import { action,  selector, createModule, thunk } from '@epikodelabs/actionstack';
 import type { Hero } from '../hero';
 import { heroService } from '../hero.service';
@@ -50,13 +50,16 @@ export const loadHeroesFailure = action(
 // Thunk remains similar but with better typing
 export const loadHeroes = thunk(
   "LOAD_HEROES", () => async (dispatch: any, _getState: any, { heroService }: any) => {
-    await dispatch(loadHeroesRequest());
+    // Thunks receive the starter's nested dispatch, so build the action with
+    // the module's namespaced type; the raw creator is namespaced only when the
+    // module's bound actions are called.
+    await dispatch({ ...loadHeroesRequest(), type: dashboardModule.actions.loadHeroesRequest.type });
     try {
       const heroes = await heroService.getHeroes() as Hero[];
-      await dispatch(loadHeroesSuccess({ heroes }));
-      await dispatch(addMessage('HeroService: fetched heroes'));
+      await dispatch({ ...loadHeroesSuccess({ heroes }), type: dashboardModule.actions.loadHeroesSuccess.type });
+      await dispatch({ ...addMessage('HeroService: fetched heroes'), type: messagesModule.actions.addMessage.type });
     } catch (error: any) {
-      await dispatch(loadHeroesFailure({ error }));
+      await dispatch({ ...loadHeroesFailure({ error }), type: dashboardModule.actions.loadHeroesFailure.type });
       throw error;
     }
   }
