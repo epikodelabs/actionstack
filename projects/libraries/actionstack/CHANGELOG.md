@@ -1,5 +1,16 @@
 # Changelog
 
+## 5.0.5 - 2026-12-10
+
+- Unloading a module with `clearState` now deletes the state slice instead of assigning `undefined`, so the key is absent from own-property checks, key enumeration, and snapshots. The clear batch commits before runtime registries change; a failed stage or commit rejects the unload while preserving the module, state, handlers, thunks, and dependencies.
+- Modules without dependencies no longer discard dependencies accumulated by earlier modules; installation and unloading both preserve the remaining dependency object.
+- `data$` subscriptions now forward Streamix's `(current, previous)` pair and bridge source errors to observer-style `error` handlers; unsubscribing releases both channels.
+- `applyChange` writes path segments as own data properties, so a `__proto__` segment cannot mutate `Object.prototype`. Reusing a change tree for overlapping paths now throws a clear error before mutating state; reuse remains supported for disjoint paths.
+- Documented that `registerModule`, `unregisterModule`, and `populateStore` queue work and return modules immediately; use `loadModule`, `unloadModule`, or `populate` to await completion.
+- Documented `getState` timing: the callback form is serialized through the queue, synchronous reads return the latest committed state, and neither implies all future actions have finished.
+- Updated development dependencies, including `@angular-devkit/build-angular`/`@angular/cli` 21.2.32, Hono, cross-spawn, follow-redirects, and app2 Vite dependencies, and added npm overrides for security advisories in `cross-spawn`, `websocket-driver`, `tar`, `terser`, `vite`, `glob`, `minimatch`, `uuid`, `ws`, `css-what`, and `http-proxy-middleware`. The root dependency tree now reports no high or critical vulnerabilities; TypeDoc stays on minimatch 10 because newer versions break its file discovery.
+- CI now retries the Playwright browser install without system dependency packages when a runner image lacks them.
+
 ## 5.0.4 - 2026-11-09
 
 - Synchronous selector reads: Selectors now resolve available values immediately, even without subscribers. This applies to module.data$, selector proxies, store.select(), and selectStream(). Async values remain unavailable until resolved.
