@@ -102,10 +102,49 @@ export const overlaps = (a: StatePath, b: StatePath): boolean => prefix(a, b) ||
  * @param initialState - The state tree to update.
  * @param path - Path to the value being replaced, relative to the state root.
  * @param value - The new value for the leaf.
- * @param objTree - Change tree tracking cloned branches; pass `{}` for a fresh change set.
+ * @param objTree - Change tree tracking cloned branches. Reuse it only for
+ * disjoint paths applied to the state returned by the previous call; pass `{}`
+ * for a fresh change set.
  * @returns A new state tree that shares every unchanged branch with `initialState`.
+ * @throws When `objTree` is reused for a path that overlaps an earlier write.
  */
+function overlapError(path: string[], length: number): Error {
+  return new Error(
+    `applyChange cannot reuse a change tree for overlapping paths ("${path
+      .slice(0, length)
+      .join('.')}"). Pass a fresh tree for each independent change.`,
+  );
+}
+
+/**
+ * Rejects a path that overlaps a write already recorded in `objTree`.
+ *
+ * A `true` marker records a completed leaf write, while an object records a
+ * cloned branch. Allowing both to intersect would treat a leaf marker as a
+ * branch container or silently replace a tracked branch, so a shared tree only
+ * carries disjoint paths. Checking before any cloning also guarantees that a
+ * rejected call does not mutate the input state.
+ */
+function assertDisjointPath(path: string[], objTree: Tree<boolean>): void {
+  let tree: any = objTree;
+
+  for (let i = 0; i < path.length; i++) {
+    const marker = tree[path[i]];
+
+    if (i === path.length - 1) {
+      if (marker !== undefined) throw overlapError(path, i + 1);
+      return;
+    }
+
+    if (marker === true) throw overlapError(path, i + 1);
+    if (marker === undefined) return;
+    tree = marker;
+  }
+}
+
 export function applyChange(initialState: any, path: string[], value: any, objTree: Tree<boolean>): any {
+  assertDisjointPath(path, objTree);
+
   // Arrays clone via slice so paths through arrays keep working as arrays.
   const clone = (node: any): any =>
     Array.isArray(node) ? node.slice() : { ...node };
